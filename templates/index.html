@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <title>PDF → Word Converter</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+  </head>
+  <body class="bg-gray-100 min-h-screen flex items-center justify-center">
+    <div class="bg-white shadow-xl rounded-xl p-8 w-full max-w-md text-center">
+      <h2 class="text-2xl font-bold mb-6 text-gray-800">
+        PDF → Word Converter
+      </h2>
+
+      <div class="mb-4">
+        <input
+          type="file"
+          id="file"
+          class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-red-600 file:text-white hover:file:bg-red-700"
+        />
+      </div>
+
+      <button
+        id="convertBtn"
+        onclick="start()"
+        class="w-full bg-red-600 text-white py-2 rounded-lg font-semibold hover:bg-red-700 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
+      >
+        Convert
+      </button>
+
+      <div id="status" class="mt-4 text-gray-700 font-medium"></div>
+
+      <!-- Loading overlay -->
+      <div
+        id="loading"
+        class="fixed inset-0 bg-black/50 flex flex-col items-center justify-center text-white hidden z-50"
+      >
+        <div
+          class="animate-spin rounded-full h-16 w-16 border-t-4 border-b-4 border-white mb-4"
+        ></div>
+        <div class="text-lg font-semibold">
+          Sedang melakukan konversi, mohon tunggu...
+        </div>
+      </div>
+    </div>
+
+    <script>
+      let taskId = null;
+
+      async function start() {
+        const fileInput = document.getElementById("file");
+        const file = fileInput.files[0];
+
+        if (!file) {
+          alert("Silakan pilih file PDF terlebih dahulu");
+          return;
+        }
+
+        const formData = new FormData();
+        formData.append("file", file);
+
+        // Show loading
+        document.getElementById("loading").classList.remove("hidden");
+        const button = document.getElementById("convertBtn");
+        button.disabled = true;
+
+        document.getElementById("status").innerText = "Uploading...";
+
+        const upload = await fetch("/upload", {
+          method: "POST",
+          body: formData,
+        });
+
+        const data = await upload.json();
+        taskId = data.task_id;
+
+        pollStatus();
+      }
+
+      async function pollStatus() {
+        const res = await fetch(`/status/${taskId}`);
+        const data = await res.json();
+
+        document.getElementById("status").innerText = "Status: " + data.status;
+
+        if (data.status === "done") {
+          // hide loading
+          document.getElementById("loading").classList.add("hidden");
+          document.getElementById("convertBtn").disabled = false;
+
+          window.location.href = `/download/${taskId}`;
+          return;
+        }
+
+        if (data.status === "error") {
+          document.getElementById("loading").classList.add("hidden");
+          document.getElementById("convertBtn").disabled = false;
+          alert("Gagal convert: " + (data.error || ""));
+          return;
+        }
+
+        setTimeout(pollStatus, 2000);
+      }
+    </script>
+  </body>
+</html>
